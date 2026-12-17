@@ -572,11 +572,22 @@ export const MESSAGE_LABEL_MAX = 80;
  */
 export function messageHeadline(msgText: unknown): string | null {
   if (typeof msgText !== 'string') return null;
-  const firstLine = msgText.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).find(line => line !== '');
+  const firstLine = msgText
+    .split(/\r?\n/)
+    // Zero-width characters are not whitespace to \s, so a line holding only
+    // those would otherwise become a label that looks blank.
+    .map(line => line.replace(INVISIBLE_CHARS, '').replace(/\s+/g, ' ').trim())
+    .find(line => line !== '');
   if (!firstLine) return null;
-  if (firstLine.length <= MESSAGE_LABEL_MAX) return firstLine;
-  return firstLine.slice(0, MESSAGE_LABEL_MAX - 1).trimEnd() + '…';
+  // Count and cut in code points, not UTF-16 units, so an emoji or other
+  // astral character is never split in half at the cut.
+  const chars = Array.from(firstLine);
+  if (chars.length <= MESSAGE_LABEL_MAX) return firstLine;
+  return chars.slice(0, MESSAGE_LABEL_MAX - 1).join('').trimEnd() + '…';
 }
+
+/** Zero-width space, non-joiner, joiner, word joiner and byte-order mark. */
+const INVISIBLE_CHARS = /[\u200B-\u200D\u2060\uFEFF]/g;
 
 /**
  * The text to show a reader for a node id: its label when the label map has
