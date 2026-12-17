@@ -72,3 +72,25 @@ describe('the date-string fallback for undated DAGGER records', () => {
     expect(nodeEventDate({ timestamp: '2023-10-11T14:25:37Z' })).toBe(Date.parse('2023-10-11T14:25:37Z'));
   });
 });
+
+// QA round 2 (DEF-T1.2-3): for an undated DAGGER record, a `date` that is not
+// day-first must never be guessed month-first by Date.parse.
+describe('the date fallback never guesses month-first', () => {
+  const at = (date: string) => nodeEventDate({ ...UNDATED_DAGGER_RECORD, date });
+
+  it('reads a day-first date with a time of day', () => {
+    expect(at('05/08/2017 14:30')).toBe(new Date(2017, 7, 5, 14, 30).getTime());
+    expect(at('05/08/2017 14:30:15')).toBe(new Date(2017, 7, 5, 14, 30, 15).getTime());
+  });
+
+  it('leaves the record undated for shapes it cannot read safely', () => {
+    for (const date of ['05/08/2017 GMT', '05/08/17', '05/13/2017', '05/08/0000', '05/08/2017 25:00']) {
+      expect(at(date)).toBeNull();
+    }
+  });
+
+  it('still reads an ISO date', () => {
+    expect(at('2022-03-23')).toBe(Date.parse('2022-03-23'));
+    expect(at('2022-03-23T10:00:00Z')).toBe(Date.parse('2022-03-23T10:00:00Z'));
+  });
+});
