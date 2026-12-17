@@ -120,3 +120,9 @@ describe('messageHeadline keeps real text intact', () => {
     }
   });
 });
+
+// QA round 3 (DEF-T1.4-4).
+it('treats lines of combining grapheme joiners or Braille blanks as blank', () => {
+  expect(messageHeadline('͏͏\nReal headline')).toBe('Real headline');
+  expect(messageHeadline('⠀ ⠀\nReal headline')).toBe('Real headline');
+});

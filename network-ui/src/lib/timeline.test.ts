@@ -94,3 +94,9 @@ describe('the date fallback never guesses month-first', () => {
     expect(at('2022-03-23T10:00:00Z')).toBe(Date.parse('2022-03-23T10:00:00Z'));
   });
 });
+
+// QA round 3 (DEF-T1.2-4).
+it('never dates an undated record to year 0 through an ISO date', () => {
+  expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '0000-01-01' })).toBeNull();
+  expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '0000-01-01T00:00:00Z' })).toBeNull();
+});
