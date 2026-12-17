@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDaggerIndex, nodeDisplayLabel } from './parseData';
+import { buildDaggerIndex, MESSAGE_LABEL_MAX, messageHeadline, nodeDisplayLabel } from './parseData';
 import type { DaggerGraph } from '../types';
 
 // A small Graph_Viz shaped like the Ukraine file: one category, one message
@@ -73,5 +73,23 @@ describe('nodeDisplayLabel', () => {
   it('falls back to the id when there is no label or no label map', () => {
     expect(nodeDisplayLabel(labels, 'unknown_id')).toBe('unknown_id');
     expect(nodeDisplayLabel(null, 'unknown_id')).toBe('unknown_id');
+  });
+});
+
+// QA round 1.
+describe('messageHeadline edge cases', () => {
+  it('never splits a character made of two code units at the cut (DEF-T1.4-1)', () => {
+    // 78 letters then emoji: a cut by code units would keep only half the emoji.
+    const text = 'a'.repeat(78) + '😀😀😀 more';
+    const label = messageHeadline(text)!;
+    expect(label.endsWith('…')).toBe(true);
+    expect(Array.from(label).length).toBeLessThanOrEqual(MESSAGE_LABEL_MAX);
+    // No unpaired surrogate anywhere in the label.
+    expect(label).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+  });
+
+  it('treats a line of invisible characters as blank (DEF-T1.4-2)', () => {
+    expect(messageHeadline('​‌‍﻿\nReal headline')).toBe('Real headline');
+    expect(messageHeadline('​ ⁠')).toBeNull();
   });
 });
