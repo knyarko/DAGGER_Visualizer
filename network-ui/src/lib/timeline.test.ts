@@ -49,3 +49,26 @@ describe('dated records (unchanged behaviour)', () => {
     expect(range.min).toBe(new Date(2022, 2, 23).getTime());
   });
 });
+
+// QA round 1. Once a zero year falls through to the string fallback, the
+// fallback has to read DAGGER's own formats correctly.
+describe('the date-string fallback for undated DAGGER records', () => {
+  it('reads the day-first date format the pipeline writes (DEF-T1.2-1)', () => {
+    const day = new Date(2017, 7, 5).getTime(); // 5 August 2017, local midnight
+    expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '05/08/2017' })).toBe(day);
+    expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '27/08/2017' })).toBe(new Date(2017, 7, 27).getTime());
+    expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '27.08.2017' })).toBe(new Date(2017, 7, 27).getTime());
+  });
+
+  it('rejects a day-first date that is not a real day', () => {
+    expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, date: '31/02/2017' })).toBeNull();
+  });
+
+  it('does not use the access timestamp as an event date (DEF-T1.2-2)', () => {
+    expect(nodeEventDate({ ...UNDATED_DAGGER_RECORD, timestamp: '2023-10-11T14:25:37Z' })).toBeNull();
+  });
+
+  it('still reads a timestamp for a record with no year field at all, as before', () => {
+    expect(nodeEventDate({ timestamp: '2023-10-11T14:25:37Z' })).toBe(Date.parse('2023-10-11T14:25:37Z'));
+  });
+});
