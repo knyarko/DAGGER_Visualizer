@@ -80,6 +80,13 @@ interface Props {
    */
   nodeLabels?: Map<string, string> | null;
   /**
+   * Names what the canvas is showing: the chosen array of the loaded file.
+   * When it changes, the viewer's zoom from the previous view no longer means
+   * anything, so it is dropped and the new view is fitted to the canvas once
+   * its first layout settles.
+   */
+  viewKey?: string | null;
+  /**
    * node id → its DAGGER tier, so a triplet, a cluster and a category are three
    * visibly different things (AA047). Supplied only for a DAGGER-detected file;
    * a null map (or an id absent from it) keeps the previous single fill colour,
@@ -366,6 +373,7 @@ export default function DirectedGraph({
   highlightedEdgeKeys = null,
   nodeOpacity = null,
   nodeLabels = null,
+  viewKey = null,
   nodeKinds = null,
   nodeTiers = null,
   litNodes = null,
@@ -388,6 +396,8 @@ export default function DirectedGraph({
   const simRef = useRef<d3.Simulation<Node, Link> | null>(null);
   const nodePositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const zoomTransformRef = useRef<d3.ZoomTransform | null>(null);
+  // The viewKey the current zoom belongs to; undefined until the first build.
+  const viewKeyRef = useRef<string | null | undefined>(undefined);
   const spreadRef = useRef(spread);
   spreadRef.current = spread;
   // AA052. Same trick as `spreadRef` above, for the same reason: the tooltip
@@ -706,12 +716,21 @@ export default function DirectedGraph({
         g.attr('transform', event.transform);
       });
     svg.call(zoom);
+    if (viewKeyRef.current !== viewKey) {
+      // A different view: forget the old zoom, both our copy and the one d3
+      // keeps on the element (`__zoom`), or the next wheel or drag would jump
+      // back to the previous view's scale.
+      viewKeyRef.current = viewKey;
+      zoomTransformRef.current = null;
+      svg.property('__zoom', d3.zoomIdentity);
+    }
     if (zoomTransformRef.current) {
       svg.call(zoom.transform, zoomTransformRef.current);
     }
-    // No transform yet means the viewer has not zoomed or panned and the graph
-    // has never been fitted: the first layout of a newly loaded file. Fit it
-    // once that layout settles (see the 'end' handler below).
+    // No transform yet means the viewer has not zoomed or panned this view and
+    // it has never been fitted: the first layout of a newly loaded file or a
+    // newly chosen array. Fit it once that layout settles (see the 'end'
+    // handler below).
     const fitWhenSettled = zoomTransformRef.current === null;
 
     // Reuse the last known position for every node that is still visible.
@@ -1058,7 +1077,7 @@ export default function DirectedGraph({
       simRef.current = null;
       tooltip.remove();
     };
-  }, [displayGraph, colorScale, nodeFill, sizeScale, nodeRadius, weightScale, mapping, fields, fieldsByName, onNodeClick, edgeLabelMode, nodeLabels, onClusterDoubleClick, onCategoryDoubleClick]); // Kept edgeLabelMode
+  }, [displayGraph, colorScale, nodeFill, sizeScale, nodeRadius, weightScale, mapping, fields, fieldsByName, onNodeClick, edgeLabelMode, nodeLabels, onClusterDoubleClick, onCategoryDoubleClick, viewKey]); // Kept edgeLabelMode
   // selectedNode handled by a separate effect below to avoid restarting the simulation on selection
 
   // Spread control — retune the existing simulation's link/charge forces

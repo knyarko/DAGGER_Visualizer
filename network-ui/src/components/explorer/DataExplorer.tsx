@@ -415,6 +415,13 @@ export default function DataExplorer({ onSwitchMode }: Props) {
     setMapping(suggestMapping(recommended.dataset.fields));
     setFilters({});
     setSelectedNode(null);
+    // Set the file's initial view in this same update, so the very first
+    // render is already the skeleton. The selection-change effect below sets
+    // the same values again; relying on it alone drew every node for one
+    // frame before the skeleton replaced it.
+    const view = initialHierarchyView(!!recommended.dagger);
+    setHideAllTriplets(view.hideAllTriplets);
+    setHideAllMessages(view.hideAllMessages);
     // Mapping stays collapsed on load; the viewer opens it to adjust.
   };
 
@@ -1418,6 +1425,7 @@ export default function DataExplorer({ onSwitchMode }: Props) {
       {/* Center: graph */}
       <main className="flex-1 relative min-w-0">
         <DirectedGraph
+          viewKey={selectedOptionId}
           rows={prunedRows}
           fields={dataset.fields}
           mapping={mapping}
