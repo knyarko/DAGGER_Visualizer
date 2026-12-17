@@ -200,15 +200,42 @@ export function nodeEventDate(record: Record<string, unknown>): number | null {
 
   // 2. A parseable timestamp-ish string. Strip a trailing timezone token like
   //    "GT" that Date.parse chokes on (e.g. "2017-09-20 15:03 GT").
+  //
+  //    A record whose year is the DAGGER "unknown" marker (0) is a DAGGER
+  //    record, and two of its fields need care here:
+  //      · `timestamp` is when the node was ACCESSED (see the header), so it
+  //        must not stand in for the event date — the record stays undated;
+  //      · `date` is written DAY-FIRST (27/08/2017), which Date.parse would
+  //        read month-first or reject, so it is read by parseDayFirstDate.
+  const isUndatedDagger = toInt(record.year) === 0;
   for (const f of TIMESTAMP_FIELD_CANDIDATES) {
+    if (isUndatedDagger && f === 'timestamp') continue;
     const v = record[f];
     if (typeof v !== 'string' || !v.trim()) continue;
+    if (isUndatedDagger && f === 'date') {
+      const dayFirst = parseDayFirstDate(v);
+      if (dayFirst !== null) return dayFirst;
+    }
     const cleaned = v.trim().replace(/\s+[A-Za-z]{1,4}$/, '');
     const t = Date.parse(cleaned);
     if (Number.isFinite(t)) return t;
   }
 
   return null;
+}
+
+/**
+ * Read a DAY-FIRST date such as `27/08/2017` or `27.08.2017` as local midnight.
+ * Returns null when the text is not in that shape or names a day that does not
+ * exist (31/02/2017), rather than letting Date roll it into the next month.
+ */
+export function parseDayFirstDate(text: string): number | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(year, month - 1, day);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+  return d.getTime();
 }
 
 const TIMESTAMP_FIELD_CANDIDATES = [
