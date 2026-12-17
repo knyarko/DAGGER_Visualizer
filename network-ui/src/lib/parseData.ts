@@ -595,10 +595,11 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
  * Characters that draw nothing: every format character (\p{Cf}: zero-width
  * spaces and joiners, direction marks, the soft hyphen, the byte-order mark,
  * the invisible math operators, the Mongolian vowel separator), every space
- * separator, and the Hangul fillers, which are letters by category but blank
- * on screen.
+ * separator, and the characters that are blank on screen despite another
+ * category: the combining grapheme joiner (U+034F), the Braille blank
+ * (U+2800) and the Hangul fillers.
  */
-const INVISIBLE_CHARS = /[\p{Cf}\p{Z}\s\u115F\u1160\u3164\uFFA0]/gu;
+const INVISIBLE_CHARS = /[\p{Cf}\p{Z}\s\u034F\u115F\u1160\u2800\u3164\uFFA0]/gu;
 
 /**
  * The text to show a reader for a node id: its label when the label map has

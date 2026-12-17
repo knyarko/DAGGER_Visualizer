@@ -218,7 +218,8 @@ export function nodeEventDate(record: Record<string, unknown>): number | null {
       // date leaves the record undated rather than wrongly dated.
       const dayFirst = parseDayFirstDate(v);
       if (dayFirst !== null) return dayFirst;
-      if (!ISO_DATE.test(v.trim())) continue;
+      // An ISO date may still carry the year-0 "unknown" marker (0000-01-01).
+      if (!ISO_DATE.test(v.trim()) || v.trim().startsWith('0000')) continue;
     }
     const cleaned = v.trim().replace(/\s+[A-Za-z]{1,4}$/, '');
     const t = Date.parse(cleaned);
