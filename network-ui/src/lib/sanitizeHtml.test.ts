@@ -54,3 +54,23 @@ describe('sanitizeNodeHtml: input that is not usable HTML', () => {
     expect(sanitizeNodeHtml({ html: '<b>x</b>' })).toBe('');
   });
 });
+
+// QA round 1 (DEF-T1.3-1): nothing executes, but a crafted file could still
+// draw a fake prompt over the app with form controls and fixed positioning.
+describe('sanitizeNodeHtml: removes what could imitate the app', () => {
+  it('drops form controls', () => {
+    const out = sanitizeNodeHtml('<p>Sign in</p><input type="password"><button>OK</button><textarea></textarea><select><option>a</option></select>');
+    expect(out).not.toMatch(/<(input|button|textarea|select|option)\b/i);
+    expect(out).toContain('<p>Sign in</p>');
+  });
+
+  it('drops inline styles that take an element out of the panel', () => {
+    for (const css of ['position:fixed;inset:0', 'position: absolute; top:0', 'POSITION:Sticky']) {
+      expect(sanitizeNodeHtml(`<div style="${css}">x</div>`)).not.toMatch(/position/i);
+    }
+  });
+
+  it('keeps ordinary inline styles such as colour', () => {
+    expect(sanitizeNodeHtml('<span style="color:red">red</span>')).toContain('style="color:red"');
+  });
+});
