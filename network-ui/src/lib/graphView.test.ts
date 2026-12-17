@@ -88,3 +88,21 @@ describe('fitTransform', () => {
     expect(fitTransform({ minX: 0, minY: 0, maxX: 10, maxY: 10 }, 0, 0, 20, EXTENT)).toEqual(identity);
   });
 });
+
+// QA round 1 (DEF-T1.6-3).
+describe('fitTransform with non-finite input', () => {
+  const EXTENT: [number, number] = [0.1, 8];
+  const identity = { k: 1, x: 0, y: 0 };
+
+  it('returns the identity when any bound is NaN or infinite', () => {
+    expect(fitTransform({ minX: NaN, minY: 0, maxX: 10, maxY: 10 }, 800, 600, 20, EXTENT)).toEqual(identity);
+    expect(fitTransform({ minX: 0, minY: 0, maxX: Infinity, maxY: 10 }, 800, 600, 20, EXTENT)).toEqual(identity);
+  });
+
+  it('returns the identity when the canvas size or padding is not finite', () => {
+    const b = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+    expect(fitTransform(b, NaN, 600, 20, EXTENT)).toEqual(identity);
+    expect(fitTransform(b, 800, Infinity, 20, EXTENT)).toEqual(identity);
+    expect(fitTransform(b, 800, 600, NaN, EXTENT)).toEqual(identity);
+  });
+});
