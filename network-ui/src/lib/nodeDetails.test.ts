@@ -134,3 +134,28 @@ describe('message and category details', () => {
     expect(daggerNodeDetails(undefined, '')).toEqual([]);
   });
 });
+
+// QA round 1.
+describe('confidence and attribute edge cases', () => {
+  const triplet = (extra: Record<string, unknown>) =>
+    ({ node: 't', label: 'x', hierarchy: 'TRIPLET', ...extra }) as unknown as DaggerNode;
+
+  it('shows a confidence stored as text as a percentage (DEF-T1.5-1)', () => {
+    expect(section(daggerNodeDetails(triplet({ confidence: '0.9' }), 'x'), 'Confidence')?.body)
+      .toEqual({ type: 'text', text: '90%' });
+    expect(section(daggerNodeDetails(triplet({ confidence: ' 1 ' }), 'x'), 'Confidence')?.body)
+      .toEqual({ type: 'text', text: '100%' });
+  });
+
+  it('shows the scale ends as 0% and 100%', () => {
+    expect(section(daggerNodeDetails(triplet({ confidence: 0 }), 'x'), 'Confidence')?.body)
+      .toEqual({ type: 'text', text: '0%' });
+    expect(section(daggerNodeDetails(triplet({ confidence: 1 }), 'x'), 'Confidence')?.body)
+      .toEqual({ type: 'text', text: '100%' });
+  });
+
+  it('never shows an attribute row without a name (DEF-T1.5-2)', () => {
+    const body = section(daggerNodeDetails(triplet({ attributes: { '': 'orphan', '  ': 'blank', location: 'Irpin' } }), 'x'), 'Attributes')?.body;
+    expect(body).toEqual({ type: 'fields', rows: [['Location', 'Irpin']] });
+  });
+});
