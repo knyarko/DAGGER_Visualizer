@@ -3,6 +3,13 @@ import * as d3 from 'd3';
 import type { FieldInfo } from '../../lib/parseData';
 import type { VisualMapping } from '../../lib/mapping';
 import { DEGREE_IN, DEGREE_OUT, DEGREE_TOTAL, isDegreeSentinel } from '../../lib/mapping';
+import { fitTransform, nodeBounds, orderForDrawing } from '../../lib/graphView';
+
+/** How far the canvas can zoom out and in. Shared by the zoom behaviour and the
+ *  fit-to-view, so a fit never lands on a scale the viewer could not reach. */
+const ZOOM_EXTENT: [number, number] = [0.1, 8];
+/** Space left around the graph when it is fitted to the canvas, in pixels. */
+const FIT_PADDING = 40;
 
 /**
  * Which tier of the DAGGER hierarchy a node belongs to. Supplied per node id by
@@ -693,7 +700,7 @@ export default function DirectedGraph({
     const g = svg.append('g');
 
     const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.1, 8])
+      .scaleExtent(ZOOM_EXTENT)
       .on('zoom', (event) => {
         zoomTransformRef.current = event.transform;
         g.attr('transform', event.transform);
@@ -702,6 +709,10 @@ export default function DirectedGraph({
     if (zoomTransformRef.current) {
       svg.call(zoom.transform, zoomTransformRef.current);
     }
+    // No transform yet means the viewer has not zoomed or panned and the graph
+    // has never been fitted: the first layout of a newly loaded file. Fit it
+    // once that layout settles (see the 'end' handler below).
+    const fitWhenSettled = zoomTransformRef.current === null;
 
     // Reuse the last known position for every node that is still visible.
     // Newly revealed triplets start beside their connected cluster instead of
@@ -812,7 +823,8 @@ export default function DirectedGraph({
     const nodeSel = g.append('g')
       .attr('class', 'nodes')
       .selectAll<SVGGElement, Node>('g')
-      .data(displayGraph.nodes)
+      // Categories first, so they are painted beneath messages and triplets.
+      .data(orderForDrawing(displayGraph.nodes, id => nodeKinds?.get(id)))
       .join('g')
       .style('cursor', 'pointer')
       .on('click', (event, d) => {
@@ -1022,6 +1034,17 @@ export default function DirectedGraph({
         });
       }
     });
+
+    if (fitWhenSettled) {
+      sim.on('end', () => {
+        // The viewer may have zoomed or panned while the layout ran; their
+        // view wins over the automatic fit.
+        if (zoomTransformRef.current !== null) return;
+        const t = fitTransform(nodeBounds(displayGraph.nodes), width, height, FIT_PADDING, ZOOM_EXTENT);
+        svg.transition().duration(400)
+          .call(zoom.transform, d3.zoomIdentity.translate(t.x, t.y).scale(t.k));
+      });
+    }
 
     return () => {
       if (releaseAnchorsTimer) clearTimeout(releaseAnchorsTimer);

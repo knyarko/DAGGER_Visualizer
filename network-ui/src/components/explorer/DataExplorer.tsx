@@ -11,6 +11,7 @@ import { MEDIA_ROOTS, mediaCandidates } from '../../lib/mediaConfig';
 import { isRecordConcealed, type ContentOverride } from '../../lib/contentBlur';
 import { sanitizeNodeHtml } from '../../lib/sanitizeHtml';
 import { daggerNodeDetails } from '../../lib/nodeDetails';
+import { initialHierarchyView } from '../../lib/graphView';
 import { suggestMapping, type FilterMap, type VisualMapping } from '../../lib/mapping';
 import { enumerateChains, reachableWithin, chainToEdgeKeys } from '../../lib/chains';
 import { buildLabel, BUILD_SHA_FULL, BUILD_TIME } from '../../lib/buildInfo';
@@ -220,14 +221,20 @@ export default function DataExplorer({ onSwitchMode }: Props) {
     });
   }, [hideAllTriplets]);
 
+  // Whenever a file is loaded or another array of it is picked, start from that
+  // file's initial view: a DAGGER file opens on its category skeleton, anything
+  // else with every node shown. Per-node expand/collapse choices never carry
+  // over from the previous selection.
   useEffect(() => {
-    setHideAllTriplets(false);
+    const isDaggerFile = !!options?.find(o => o.id === selectedOptionId)?.dagger;
+    const view = initialHierarchyView(isDaggerFile);
+    setHideAllTriplets(view.hideAllTriplets);
     setCollapsedClusterNodes(new Set());
     setExpandedClusterNodes(new Set());
-    setHideAllMessages(false);
+    setHideAllMessages(view.hideAllMessages);
     setCollapsedCategoryNodes(new Set());
     setExpandedCategoryNodes(new Set());
-  }, [selectedOptionId]);
+  }, [selectedOptionId]); // eslint-disable-line react-hooks/exhaustive-deps -- `options` changes only together with selectedOptionId
   // ── HANDLING tier (VT003) ──────────────────────────────────────────────────
   // The viewer's REVEAL THRESHOLD. Content whose `sensitivity` is at or below it
   // is shown; everything above it stays blurred until the viewer reveals that
