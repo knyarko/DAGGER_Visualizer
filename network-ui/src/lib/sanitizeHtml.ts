@@ -26,10 +26,32 @@ import DOMPurify from 'dompurify';
  */
 export function sanitizeNodeHtml(html: unknown): string {
   if (typeof html !== 'string' || html.trim() === '') return '';
-  // The defaults already strip <script>, <iframe>, every on* attribute and
-  // javascript: URLs; FORBID_TAGS spells out the elements that must never be
-  // allowed back in, even if the defaults change in a later DOMPurify release.
-  return DOMPurify.sanitize(html, {
-    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
+  return purifier.sanitize(html, {
+    // The defaults already strip <script>, <iframe>, every on* attribute and
+    // javascript: URLs; FORBID_TAGS spells out the elements that must never be
+    // allowed back in, even if the defaults change in a later DOMPurify release.
+    // Form controls go too: nothing in all_info needs them, and they are how a
+    // crafted file would imitate a prompt from the app itself.
+    FORBID_TAGS: [
+      'script', 'iframe', 'object', 'embed', 'form',
+      'input', 'button', 'textarea', 'select', 'option',
+    ],
   });
 }
+
+/**
+ * A private DOMPurify instance, so the hook below applies to node HTML only and
+ * never to any other part of the app that might use DOMPurify.
+ */
+const purifier = DOMPurify(window);
+
+// Inline styles are kept, because the pipeline colours its spans. A style that
+// positions an element is not: `position: fixed` (or absolute/sticky) lifts the
+// element out of the panel, so it could cover the whole explorer. Backslashes
+// and comments are removed before the check, since CSS lets either split the
+// word `position`.
+purifier.addHook('uponSanitizeAttribute', (_node, data) => {
+  if (data.attrName !== 'style') return;
+  const css = data.attrValue.replace(/\\/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  if (/position\s*:/i.test(css)) data.keepAttr = false;
+});
