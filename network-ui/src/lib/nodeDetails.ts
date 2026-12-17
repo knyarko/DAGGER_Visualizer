@@ -79,8 +79,10 @@ function readableKey(key: string): string {
  * already on another scale) is shown as given rather than guessed at.
  */
 function confidenceText(value: unknown): string | null {
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1) {
-    return `${Math.round(value * 100)}%`;
+  // Some files store the score as text ("0.9"); read it as the number it is.
+  const score = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 1) {
+    return `${Math.round(score * 100)}%`;
   }
   return displayText(value);
 }
@@ -133,8 +135,12 @@ export function daggerNodeDetails(node: DaggerNode | undefined | null, displayLa
 
     const attributes = node.attributes;
     if (attributes && typeof attributes === 'object' && !Array.isArray(attributes)) {
-      pushFields(sections, 'Attributes',
-        Object.entries(attributes).map(([key, value]) => [readableKey(key), displayText(value)]));
+      // An attribute with a blank name has nothing to label its row with, so it
+      // is left out. So is a value with no displayable text, such as a nested
+      // object: printing it would mean "[object Object]" or raw JSON.
+      pushFields(sections, 'Attributes', Object.entries(attributes)
+        .filter(([key]) => key.trim() !== '')
+        .map(([key, value]) => [readableKey(key), displayText(value)]));
     }
 
     pushChips(sections, 'Triplet categories', node.triplet_categories);
