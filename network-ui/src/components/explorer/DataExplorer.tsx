@@ -4,11 +4,13 @@ import FieldMapper from './FieldMapper';
 import FilterPanel from './FilterPanel';
 import DirectedGraph, { type DaggerNodeKind, type NodeThumbnail, type NodeTooltipDetail } from './DirectedGraph';
 import NodeMedia from './NodeMedia';
+import NodeDetails from './NodeDetails';
 import { daggerNodeHandling, daggerNodeMedia, daggerNodeTier, daggerVisibleSubgraph, daggerWarningTags, isCategoryNode, isClusterNode, isTripletNode, nodeDisplayLabel, type DatasetOption } from '../../lib/parseData';
 import type { DaggerNode } from '../../types';
 import { MEDIA_ROOTS, mediaCandidates } from '../../lib/mediaConfig';
 import { isRecordConcealed, type ContentOverride } from '../../lib/contentBlur';
 import { sanitizeNodeHtml } from '../../lib/sanitizeHtml';
+import { daggerNodeDetails } from '../../lib/nodeDetails';
 import { suggestMapping, type FilterMap, type VisualMapping } from '../../lib/mapping';
 import { enumerateChains, reachableWithin, chainToEdgeKeys } from '../../lib/chains';
 import { buildLabel, BUILD_SHA_FULL, BUILD_TIME } from '../../lib/buildInfo';
@@ -1465,8 +1467,18 @@ export default function DataExplorer({ onSwitchMode }: Props) {
               </button>
             </div>
 
-            {/* Rich node detail (all_info) from the companion node table */}
-            {(() => {
+            {/* A DAGGER node: the triplet's own fields, laid out by
+                daggerNodeDetails. Read from the DAGGER index, which keeps
+                attributes, categories and the assessment as real objects. */}
+            {dagger && (
+              <NodeDetails
+                sections={daggerNodeDetails(dagger.nodesById.get(selectedNode), nodeDisplayLabel(nodeLabels, selectedNode))}
+              />
+            )}
+
+            {/* Any other file: rich node detail (all_info) from the companion
+                node table. */}
+            {!dagger && (() => {
               const rec = nodeData?.get(selectedNode);
               if (!rec) return null;
               const allInfoHtml = sanitizeNodeHtml(rec.all_info ?? rec.info);
