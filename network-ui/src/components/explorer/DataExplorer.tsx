@@ -8,6 +8,7 @@ import { daggerNodeHandling, daggerNodeMedia, daggerNodeTier, daggerVisibleSubgr
 import type { DaggerNode } from '../../types';
 import { MEDIA_ROOTS, mediaCandidates } from '../../lib/mediaConfig';
 import { isRecordConcealed, type ContentOverride } from '../../lib/contentBlur';
+import { sanitizeNodeHtml } from '../../lib/sanitizeHtml';
 import { suggestMapping, type FilterMap, type VisualMapping } from '../../lib/mapping';
 import { enumerateChains, reachableWithin, chainToEdgeKeys } from '../../lib/chains';
 import { buildLabel, BUILD_SHA_FULL, BUILD_TIME } from '../../lib/buildInfo';
@@ -1468,7 +1469,7 @@ export default function DataExplorer({ onSwitchMode }: Props) {
             {(() => {
               const rec = nodeData?.get(selectedNode);
               if (!rec) return null;
-              const allInfo = rec.all_info ?? rec.info;
+              const allInfoHtml = sanitizeNodeHtml(rec.all_info ?? rec.info);
               const label = rec.label;
               const category = rec.category;
               return (
@@ -1483,13 +1484,13 @@ export default function DataExplorer({ onSwitchMode }: Props) {
                       )}
                     </div>
                   )}
-                  {typeof allInfo === 'string' && allInfo.trim() ? (
+                  {allInfoHtml ? (
                     <div
                       className="node-all-info p-2 text-xs text-gray-300 max-h-[40vh] overflow-y-auto"
                       // all_info is pre-formatted HTML produced by the pipeline
-                      // (bold/colored spans, lists, <img> thumbnails). It comes
-                      // from the user's own data file, not a remote source.
-                      dangerouslySetInnerHTML={{ __html: String(allInfo) }}
+                      // (bold/colored spans, lists, <img> thumbnails). It only
+                      // reaches the page through sanitizeNodeHtml.
+                      dangerouslySetInnerHTML={{ __html: allInfoHtml }}
                     />
                   ) : (
                     <div className="p-2 text-[10px] text-gray-500">No additional info for this node.</div>
