@@ -138,7 +138,11 @@ export function timezoneOffsetMinutes(tz: unknown): number | null {
  */
 export function nodeClock(record: Record<string, unknown>): ClockParts | null {
   const y = toInt(record.year);
-  if (y === null) return null;
+  // Year 0 is how the DAGGER pipeline writes "date unknown" ("0000"), not a
+  // year anyone means. Reading it as a year made JavaScript land every such
+  // record in 1900, so it counts as having no clock at all. The timestamp-
+  // string fallback in nodeEventDate still gets its chance.
+  if (y === null || y === 0) return null;
 
   const m = toInt(record.month);
   const d = toInt(record.day);
