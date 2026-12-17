@@ -574,20 +574,31 @@ export function messageHeadline(msgText: unknown): string | null {
   if (typeof msgText !== 'string') return null;
   const firstLine = msgText
     .split(/\r?\n/)
-    // Zero-width characters are not whitespace to \s, so a line holding only
-    // those would otherwise become a label that looks blank.
-    .map(line => line.replace(INVISIBLE_CHARS, '').replace(/\s+/g, ' ').trim())
-    .find(line => line !== '');
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    // A line counts as blank when nothing visible is left once invisible
+    // characters are set aside. They are only set aside for this test, never
+    // removed from the text: a zero-width joiner is part of a family emoji and
+    // of Persian and Indic words.
+    .find(line => line.replace(INVISIBLE_CHARS, '') !== '');
   if (!firstLine) return null;
-  // Count and cut in code points, not UTF-16 units, so an emoji or other
-  // astral character is never split in half at the cut.
-  const chars = Array.from(firstLine);
-  if (chars.length <= MESSAGE_LABEL_MAX) return firstLine;
-  return chars.slice(0, MESSAGE_LABEL_MAX - 1).join('').trimEnd() + '…';
+  // Count and cut in graphemes (what a reader sees as one character), so a
+  // flag, a family emoji or an accented letter is never split at the cut.
+  const graphemes = Array.from(GRAPHEMES.segment(firstLine), part => part.segment);
+  if (graphemes.length <= MESSAGE_LABEL_MAX) return firstLine;
+  return graphemes.slice(0, MESSAGE_LABEL_MAX - 1).join('').trimEnd() + '…';
 }
 
-/** Zero-width space, non-joiner, joiner, word joiner and byte-order mark. */
-const INVISIBLE_CHARS = /[\u200B-\u200D\u2060\uFEFF]/g;
+/** Splits text into graphemes: the units a reader sees as single characters. */
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * Characters that draw nothing: every format character (\p{Cf}: zero-width
+ * spaces and joiners, direction marks, the soft hyphen, the byte-order mark,
+ * the invisible math operators, the Mongolian vowel separator), every space
+ * separator, and the Hangul fillers, which are letters by category but blank
+ * on screen.
+ */
+const INVISIBLE_CHARS = /[\p{Cf}\p{Z}\s\u115F\u1160\u3164\uFFA0]/gu;
 
 /**
  * The text to show a reader for a node id: its label when the label map has
