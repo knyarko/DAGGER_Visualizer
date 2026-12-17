@@ -45,13 +45,36 @@ export function sanitizeNodeHtml(html: unknown): string {
  */
 const purifier = DOMPurify(window);
 
-// Inline styles are kept, because the pipeline colours its spans. A style that
-// positions an element is not: `position: fixed` (or absolute/sticky) lifts the
-// element out of the panel, so it could cover the whole explorer. Backslashes
-// and comments are removed before the check, since CSS lets either split the
-// word `position`.
+// Inline styles are ALLOWLISTED. The pipeline colours and weights its text,
+// so those few properties are kept. Everything else goes, because a style is
+// how a crafted file would lift an element out of the panel and cover the
+// explorer (position, size, z-index, …). A blocklist cannot be trusted here:
+// the browser decodes CSS escapes, so `posit\69 on` IS `position` by the time
+// it applies. So a style containing any backslash or comment is dropped whole,
+// and so is any value that could load or run something.
+const SAFE_STYLE_PROPERTIES = new Set([
+  'color', 'background-color', 'font-weight', 'font-style', 'text-decoration',
+]);
+
+/** The safe part of a style attribute, or '' when nothing safe is left. */
+export function allowlistStyle(css: string): string {
+  if (/[\\]|\/\*/.test(css)) return '';
+  const kept: string[] = [];
+  for (const declaration of css.split(';')) {
+    const colon = declaration.indexOf(':');
+    if (colon === -1) continue;
+    const property = declaration.slice(0, colon).trim().toLowerCase();
+    const value = declaration.slice(colon + 1).trim();
+    if (!SAFE_STYLE_PROPERTIES.has(property) || value === '') continue;
+    if (/url\s*\(|expression\s*\(|javascript:/i.test(value)) continue;
+    kept.push(`${declaration.slice(0, colon).trim()}:${value}`);
+  }
+  return kept.join('; ');
+}
+
 purifier.addHook('uponSanitizeAttribute', (_node, data) => {
   if (data.attrName !== 'style') return;
-  const css = data.attrValue.replace(/\\/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-  if (/position\s*:/i.test(css)) data.keepAttr = false;
+  const safe = allowlistStyle(data.attrValue);
+  if (safe === '') data.keepAttr = false;
+  else data.attrValue = safe;
 });
