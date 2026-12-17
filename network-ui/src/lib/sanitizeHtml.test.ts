@@ -74,3 +74,31 @@ describe('sanitizeNodeHtml: removes what could imitate the app', () => {
     expect(sanitizeNodeHtml('<span style="color:red">red</span>')).toContain('style="color:red"');
   });
 });
+
+// QA round 2 (DEF-T1.3-2): the browser decodes CSS escapes, so `posit\69 on`
+// is `position` by the time it is applied. Only a short list of harmless
+// properties is kept, and any style using an escape is dropped whole.
+describe('sanitizeNodeHtml: inline styles are allowlisted', () => {
+  const styleOf = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = sanitizeNodeHtml(html);
+    return div.firstElementChild?.getAttribute('style') ?? null;
+  };
+
+  it('drops a style that uses CSS escapes', () => {
+    expect(styleOf('<div style="posit\\69 on:fixed;inset:0">x</div>')).toBeNull();
+    expect(styleOf('<div style="\\70 osition:fixed">x</div>')).toBeNull();
+    expect(styleOf('<div style="color:\\72 ed">x</div>')).toBeNull();
+  });
+
+  it('keeps only harmless text properties', () => {
+    expect(styleOf('<span style="color:red; font-weight:bold">x</span>')).toBe('color:red; font-weight:bold');
+    expect(styleOf('<span style="color:red;position:fixed;width:100vw">x</span>')).toBe('color:red');
+    expect(styleOf('<div style="width:100vw;height:100vh;z-index:9">x</div>')).toBeNull();
+  });
+
+  it('drops values that load or run anything', () => {
+    expect(styleOf('<span style="background-color:url(https://example.com/x)">x</span>')).toBeNull();
+    expect(styleOf('<span style="color:expression(alert(1))">x</span>')).toBeNull();
+  });
+});
