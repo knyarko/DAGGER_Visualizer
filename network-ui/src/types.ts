@@ -155,8 +155,10 @@ export interface DaggerTripletNode extends DaggerNodeCommon {
   relationship_category?: string[];
 
   /** All seven clock fields. Emitted as zero-padded STRINGS ("08", "2017"),
-   *  not numbers — always coerce. `date` is DAY-FIRST (`27/08/2017`); see
-   *  `daggerNodeInstant` in lib/timeline.ts for why it is not parsed directly. */
+   *  not numbers — always coerce. An unknown date is year "0000", which the
+   *  timeline treats as no date. `date` is DAY-FIRST (`27/08/2017`), so
+   *  Date.parse would misread it; see `nodeEventDate` and `parseDayFirstDate`
+   *  in lib/timeline.ts for how and when it is read. */
   day?: string | number;
   month?: string | number;
   year?: string | number;
@@ -204,6 +206,8 @@ export interface DaggerIndex {
   nodesById: Map<string, DaggerNode>;
   /** The file's edges, in document order. */
   edges: DaggerEdge[];
-  /** node id → `label`. The one map to use for rendering node text. */
+  /** node id → display text. The one map to use for rendering node text. It
+   *  holds each node's `label`, except that a message (CLUSTER) node gets the
+   *  headline of its message text instead of its ULID; see `buildDaggerIndex`. */
   labelById: Map<string, string>;
 }

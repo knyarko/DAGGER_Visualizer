@@ -562,9 +562,11 @@ export function buildDaggerIndex(graph: DaggerGraph): DaggerIndex {
 export const MESSAGE_LABEL_MAX = 80;
 
 /**
- * The headline of a message: its first non-blank line, with runs of whitespace
- * collapsed to single spaces and cut to MESSAGE_LABEL_MAX characters (ending in
- * `…` when cut). Returns null when the value is not text or holds only blanks.
+ * The headline of a message: its first line that shows anything (a line of
+ * only spaces or invisible characters counts as blank), with runs of
+ * whitespace collapsed to single spaces and cut to MESSAGE_LABEL_MAX graphemes
+ * (ending in `…` when cut). No character is removed from the text itself.
+ * Returns null when the value is not text or every line is blank.
  *
  * @example
  *   messageHeadline('Irpin now 80% under Ukrainian control\nOleksandr…')

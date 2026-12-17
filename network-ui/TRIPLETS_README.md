@@ -102,6 +102,8 @@ If your nodes carry event dates, a **Timeline** section appears. Click **Enable 
 As the cursor advances, each node **appears on its event date**, stays fully visible briefly, then **fades out over 30 days**; once a node has fully faded, any edge touching it disappears too. This lets you watch a network build up and dissolve over time rather than seeing everything at once. Press **play** to animate the whole span automatically, or drag the slider to scrub to any date.
 
 > **Note on dates:** the timeline reads each node's `day` / `month` / `year` fields (the actual event date). It deliberately ignores a generic `timestamp` field, because in this data `timestamp` records *when a record was accessed*, not when the underlying event happened. Nodes with no resolvable date stay visible the whole time, so an undated dataset is never silently emptied.
+>
+> The pipeline writes an unknown date as year `0000`. The timeline treats that as *no date*, not as a real year. For such a record it falls back to the `date` field, but only when that field is a day-first date (`27/08/2017`, optionally with a time such as `27/08/2017 14:30`) or an ISO date (`2017-08-27`). Anything else, including an ISO date that is itself year `0000`, leaves the record undated rather than guessing. If no node in a file has a date, as in the Ukraine sample, the Timeline section does not appear at all.
 
 ### Topology → Min node degree (k-core)
 
@@ -118,7 +120,9 @@ you want.
 - **Double-click a Message node** to expand or collapse just that message’s triplets.
 - **Double-click a Category node** to expand or collapse just that category’s messages.
 
-So the usual way to explore a big file is: Hide All, find the category you care about,
+A DAGGER file **opens on its category skeleton**, with both Triplets and Messages set to Hide All, because the fully expanded graph is unreadable at first sight. The Ukraine sample opens on 463 category nodes rather than all 3,723. Category shapes are drawn beneath messages and triplets, so they never cover them. Once the first layout settles, the view is fitted to the canvas. The same happens when you switch to another array of the file. If you zoom or pan before the layout settles, your view is kept instead. Other files open with everything shown, as before.
+
+So the usual way to explore a big file is: find the category you care about on the skeleton,
 and double-click your way down into it.
 
 ### Handling → how much to reveal (DAGGER files)
@@ -188,7 +192,19 @@ This turns "who is connected to whom" into "show me every route by which A could
 
 ## Node detail
 
-Clicking a node opens its detail in the right panel. For datasets that carry a rich `all_info` (or `info`) field — like the causal-triplet data — this renders the formatted card the pipeline produced: the subject → predicate → object relationship, the original source text, category tags, dates, and any image thumbnails. Below that, you get the node's direct relationships (or its chains, if chain mode is on).
+Clicking a node opens its detail in the right panel. The panel title is the node's label; hover it to see the underlying id.
+
+- **DAGGER files** show the node's own fields as sections. Any section with nothing in it is left out.
+  - **Triplet:** the statement (subject, predicate, object), confidence as a percentage, justification, attributes such as location, the triplet and relationship categories, the assessment (recommendation, taxonomy, UOI assessment, combat element, source, and the assessment note), the event, and the full source message.
+  - **Message:** its headline, category, and number of triplets.
+  - **Category:** its name and tier, and whether it is unconverged (`misc`).
+- **Other files** that carry a rich `all_info` (or `info`) field render the formatted card the pipeline produced. That HTML comes from a file anyone could have edited, so it is sanitized before it is shown:
+  - scripts, frames, event handlers, `javascript:` links and form controls are removed;
+  - inline styles are reduced to colour, background colour, weight, style and decoration.
+
+Below that, you get the node's direct relationships (or its chains, if chain mode is on). Both lists show labels rather than ids.
+
+**Message labels.** The pipeline labels a message node with its ULID, which tells a reader nothing. For a DAGGER file, the explorer labels each message with its headline instead: the first non-blank line of its message text, cut to 80 characters. The cut always falls between whole characters, so an emoji or flag is never split. A message whose text is missing keeps the pipeline's label.
 
 ---
 
@@ -274,6 +290,8 @@ Other scripts:
 | `npm run build` | production build (outputs to `dist/`) |
 | `npm run preview` | serve the production build locally |
 | `npm run lint` | run ESLint |
+| `npm test` | run the unit tests once (Vitest) |
+| `npm run test:watch` | re-run the unit tests on every change |
 
 ### Building for deployment
 
