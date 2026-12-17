@@ -395,7 +395,18 @@ export default function DirectedGraph({
   // rebuilding the whole SVG when the spread slider moves.
   const simRef = useRef<d3.Simulation<Node, Link> | null>(null);
   const nodePositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
-  const zoomTransformRef = useRef<d3.ZoomTransform | null>(null);
+  // ONE zoom behaviour for the component's lifetime. The canvas is rebuilt
+  // whenever the graph changes, sometimes twice within a few milliseconds of a
+  // load; a behaviour created per rebuild would leave a wheel gesture that is
+  // still running on the old one transforming a <g> that has been removed. The
+  // shared behaviour applies every transform to whichever <g> is current, and
+  // d3's own stored transform (`__zoom` on the <svg>) is the only record of the
+  // zoom, so what is drawn and what d3 holds can never disagree.
+  const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const currentGroupRef = useRef<d3.Selection<SVGGElement, unknown, null, undefined> | null>(null);
+  // True once this view has been fitted, or the viewer has zoomed or panned it
+  // themselves. Until then the view is fitted when its layout settles.
+  const viewSettledRef = useRef(false);
   // The viewKey the current zoom belongs to; undefined until the first build.
   const viewKeyRef = useRef<string | null | undefined>(undefined);
   const spreadRef = useRef(spread);
@@ -708,30 +719,33 @@ export default function DirectedGraph({
       .attr('fill', SELECTION_RING);
 
     const g = svg.append('g');
+    currentGroupRef.current = g;
 
-    const zoom = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent(ZOOM_EXTENT)
-      .on('zoom', (event) => {
-        zoomTransformRef.current = event.transform;
-        g.attr('transform', event.transform);
-      });
+    if (!zoomRef.current) {
+      zoomRef.current = d3.zoom<SVGSVGElement, unknown>()
+        .scaleExtent(ZOOM_EXTENT)
+        .on('zoom', (event) => {
+          currentGroupRef.current?.attr('transform', event.transform);
+          // A sourceEvent means a person did this (wheel, drag, pinch); the
+          // automatic fit has none. The viewer's own view always wins.
+          if (event.sourceEvent) viewSettledRef.current = true;
+        });
+    }
+    const zoom = zoomRef.current;
     svg.call(zoom);
     if (viewKeyRef.current !== viewKey) {
-      // A different view: forget the old zoom, both our copy and the one d3
-      // keeps on the element (`__zoom`), or the next wheel or drag would jump
-      // back to the previous view's scale.
+      // A different view: its old zoom no longer means anything. Stop any fit
+      // still animating, reset d3's stored transform, and fit afresh.
       viewKeyRef.current = viewKey;
-      zoomTransformRef.current = null;
+      viewSettledRef.current = false;
+      svg.interrupt();
       svg.property('__zoom', d3.zoomIdentity);
     }
-    if (zoomTransformRef.current) {
-      svg.call(zoom.transform, zoomTransformRef.current);
-    }
-    // No transform yet means the viewer has not zoomed or panned this view and
-    // it has never been fitted: the first layout of a newly loaded file or a
-    // newly chosen array. Fit it once that layout settles (see the 'end'
-    // handler below).
-    const fitWhenSettled = zoomTransformRef.current === null;
+    // Draw the new <g> at the zoom d3 currently holds.
+    g.attr('transform', d3.zoomTransform(svg.node()!).toString());
+    // Fit this view once its layout settles (see the 'end' handler below),
+    // unless it has already been fitted or the viewer has taken over.
+    const fitWhenSettled = !viewSettledRef.current;
 
     // Reuse the last known position for every node that is still visible.
     // Newly revealed triplets start beside their connected cluster instead of
@@ -1058,7 +1072,8 @@ export default function DirectedGraph({
       sim.on('end', () => {
         // The viewer may have zoomed or panned while the layout ran; their
         // view wins over the automatic fit.
-        if (zoomTransformRef.current !== null) return;
+        if (viewSettledRef.current) return;
+        viewSettledRef.current = true;
         const t = fitTransform(nodeBounds(displayGraph.nodes), width, height, FIT_PADDING, ZOOM_EXTENT);
         svg.transition().duration(400)
           .call(zoom.transform, d3.zoomIdentity.translate(t.x, t.y).scale(t.k));
