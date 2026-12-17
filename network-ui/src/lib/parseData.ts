@@ -536,7 +536,59 @@ export function buildDaggerIndex(graph: DaggerGraph): DaggerIndex {
     nodesById.set(id, n);
     if (nonEmptyString(n.label)) labelById.set(id, n.label);
   }
+
+  // A message (CLUSTER) node's own label is its ULID, which tells a reader
+  // nothing. Its triplets carry the message text, whose first line is the
+  // headline, so each message is relabelled with that headline. A message whose
+  // triplets carry no text keeps the pipeline's label.
+  const headlineByCluster = new Map<string, string>();
+  for (const n of nodesById.values()) {
+    if (!isTripletNode(n)) continue;
+    const clusterId = n.cluster_id;
+    if (!nonEmptyString(clusterId) || headlineByCluster.has(clusterId)) continue;
+    const headline = messageHeadline(n.msg_text);
+    if (headline) headlineByCluster.set(clusterId, headline);
+  }
+  for (const [id, n] of nodesById) {
+    if (!isClusterNode(n) || !nonEmptyString(n.cluster_id)) continue;
+    const headline = headlineByCluster.get(n.cluster_id);
+    if (headline) labelById.set(id, headline);
+  }
+
   return { nodesById, edges: graph.edges, labelById };
+}
+
+/** Longest headline used as a message label, ellipsis included. */
+export const MESSAGE_LABEL_MAX = 80;
+
+/**
+ * The headline of a message: its first non-blank line, with runs of whitespace
+ * collapsed to single spaces and cut to MESSAGE_LABEL_MAX characters (ending in
+ * `…` when cut). Returns null when the value is not text or holds only blanks.
+ *
+ * @example
+ *   messageHeadline('Irpin now 80% under Ukrainian control\nOleksandr…')
+ *   // → 'Irpin now 80% under Ukrainian control'
+ */
+export function messageHeadline(msgText: unknown): string | null {
+  if (typeof msgText !== 'string') return null;
+  const firstLine = msgText.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).find(line => line !== '');
+  if (!firstLine) return null;
+  if (firstLine.length <= MESSAGE_LABEL_MAX) return firstLine;
+  return firstLine.slice(0, MESSAGE_LABEL_MAX - 1).trimEnd() + '…';
+}
+
+/**
+ * The text to show a reader for a node id: its label when the label map has
+ * one, otherwise the id itself, so an unlabelled node is still findable rather
+ * than blank. Use this wherever an id would otherwise be printed in the UI.
+ *
+ * @param labels - The DAGGER index's `labelById`, or null for files that are not
+ *   a Graph_Viz.
+ * @param id - The node id to label.
+ */
+export function nodeDisplayLabel(labels: Map<string, string> | null | undefined, id: string): string {
+  return labels?.get(id) ?? id;
 }
 
 export function isTripletNode(n: DaggerNode | undefined | null): n is DaggerTripletNode {

@@ -4,7 +4,7 @@ import FieldMapper from './FieldMapper';
 import FilterPanel from './FilterPanel';
 import DirectedGraph, { type DaggerNodeKind, type NodeThumbnail, type NodeTooltipDetail } from './DirectedGraph';
 import NodeMedia from './NodeMedia';
-import { daggerNodeHandling, daggerNodeMedia, daggerNodeTier, daggerVisibleSubgraph, daggerWarningTags, isCategoryNode, isClusterNode, isTripletNode, type DatasetOption } from '../../lib/parseData';
+import { daggerNodeHandling, daggerNodeMedia, daggerNodeTier, daggerVisibleSubgraph, daggerWarningTags, isCategoryNode, isClusterNode, isTripletNode, nodeDisplayLabel, type DatasetOption } from '../../lib/parseData';
 import type { DaggerNode } from '../../types';
 import { MEDIA_ROOTS, mediaCandidates } from '../../lib/mediaConfig';
 import { isRecordConcealed, type ContentOverride } from '../../lib/contentBlur';
@@ -1456,7 +1456,7 @@ export default function DataExplorer({ onSwitchMode }: Props) {
         {selectedNode && (
           <div className="flex-1 overflow-y-auto p-3 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold truncate" title={selectedNode}>{selectedNode}</h2>
+              <h2 className="text-sm font-bold" title={selectedNode}>{nodeDisplayLabel(nodeLabels, selectedNode)}</h2>
               <button
                 onClick={() => setSelectedNode(null)}
                 className="text-gray-500 hover:text-white text-sm"
@@ -1626,8 +1626,11 @@ export default function DataExplorer({ onSwitchMode }: Props) {
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
                           {chain.map((n, j) => (
                             <span key={j} className="flex items-center gap-1">
-                              <span className={`truncate ${n === selectedNode ? 'text-cyan-300 font-semibold' : 'text-gray-200'}`}>
-                                {n}
+                              <span
+                                className={`truncate ${n === selectedNode ? 'text-cyan-300 font-semibold' : 'text-gray-200'}`}
+                                title={n}
+                              >
+                                {nodeDisplayLabel(nodeLabels, n)}
                               </span>
                               {j < chain.length - 1 && (
                                 <span className="text-gray-500">{arrow}</span>
@@ -1661,8 +1664,9 @@ export default function DataExplorer({ onSwitchMode }: Props) {
                           <span
                             className="font-medium cursor-pointer hover:underline truncate"
                             onClick={() => setSelectedNode(other)}
+                            title={other}
                           >
-                            {other}
+                            {nodeDisplayLabel(nodeLabels, other)}
                           </span>
                         </div>
                         {label && <div className="text-gray-400 mt-0.5">{label}</div>}
