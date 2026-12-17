@@ -93,3 +93,30 @@ describe('messageHeadline edge cases', () => {
     expect(messageHeadline('​ ⁠')).toBeNull();
   });
 });
+
+// QA round 2 (DEF-T1.4-3).
+describe('messageHeadline keeps real text intact', () => {
+  it('keeps joiners inside real text', () => {
+    const family = '\u{1F468}‍\u{1F469}‍\u{1F467}'; // one family emoji
+    expect(messageHeadline(`${family} reunited in Lviv`)).toBe(`${family} reunited in Lviv`);
+    const persian = 'می‌خواهم';                         // ZWNJ is part of the word
+    expect(messageHeadline(persian)).toBe(persian);
+  });
+
+  it('treats every invisible-only line as blank', () => {
+    for (const ch of ['⁡', '­', 'ㅤ', '‎', '‏', '᠎', 'ᅟ', 'ﾠ']) {
+      expect(messageHeadline(`${ch}${ch}\nReal headline`)).toBe('Real headline');
+    }
+  });
+
+  it('never splits a flag or family emoji at the cut', () => {
+    const flag = '\u{1F1FA}\u{1F1E6}'; // 🇺🇦
+    for (let pad = 75; pad <= 80; pad++) {
+      const label = messageHeadline('a'.repeat(pad) + flag.repeat(4))!;
+      const body = label.endsWith('…') ? label.slice(0, -1) : label;
+      const tail = body.slice(pad);
+      // Whatever follows the padding is whole flags only.
+      expect(tail.length % flag.length).toBe(0);
+    }
+  });
+});
