@@ -91,8 +91,8 @@ export function nodeBounds(nodes: { x?: number; y?: number }[]): Bounds | null {
  * canvas's zoom extent.
  *
  * @returns The identity transform when there is nothing sensible to fit: no
- *   bounds, bounds that are a single point, or a canvas with no room inside
- *   its padding.
+ *   bounds, bounds that are a single point, a canvas with no room inside its
+ *   padding, or any input that is NaN or infinite.
  *
  * @example
  *   fitTransform({ minX: 0, minY: 0, maxX: 200, maxY: 100 }, 440, 240, 20, [0.1, 8])
@@ -107,6 +107,8 @@ export function fitTransform(
 ): ViewTransform {
   const identity = { k: 1, x: 0, y: 0 };
   if (!bounds) return identity;
+  const inputs = [bounds.minX, bounds.minY, bounds.maxX, bounds.maxY, width, height, padding];
+  if (!inputs.every(Number.isFinite)) return identity;
   const boundsWidth = bounds.maxX - bounds.minX;
   const boundsHeight = bounds.maxY - bounds.minY;
   const roomWidth = width - 2 * padding;
