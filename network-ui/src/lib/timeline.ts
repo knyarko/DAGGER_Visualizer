@@ -213,8 +213,12 @@ export function nodeEventDate(record: Record<string, unknown>): number | null {
     const v = record[f];
     if (typeof v !== 'string' || !v.trim()) continue;
     if (isUndatedDagger && f === 'date') {
+      // Day-first or ISO, and nothing else: handing any other shape to
+      // Date.parse would read it month-first (05/08 → 8 May). An unreadable
+      // date leaves the record undated rather than wrongly dated.
       const dayFirst = parseDayFirstDate(v);
       if (dayFirst !== null) return dayFirst;
+      if (!ISO_DATE.test(v.trim())) continue;
     }
     const cleaned = v.trim().replace(/\s+[A-Za-z]{1,4}$/, '');
     const t = Date.parse(cleaned);
@@ -224,16 +228,23 @@ export function nodeEventDate(record: Record<string, unknown>): number | null {
   return null;
 }
 
+/** An ISO calendar date at the start of the text: `2022-03-23`, optionally with a time. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:$|[T ])/;
+
 /**
- * Read a DAY-FIRST date such as `27/08/2017` or `27.08.2017` as local midnight.
- * Returns null when the text is not in that shape or names a day that does not
- * exist (31/02/2017), rather than letting Date roll it into the next month.
+ * Read a DAY-FIRST date such as `27/08/2017` or `27.08.2017`, optionally
+ * followed by a local time (`27/08/2017 14:30` or `14:30:15`), in local time.
+ * Returns null when the text is not exactly that shape, names a day or time
+ * that does not exist (31/02/2017, 25:00), or has year 0, rather than letting
+ * Date roll it into another day or guess.
  */
 export function parseDayFirstDate(text: string): number | null {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text.trim());
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text.trim());
   if (!m) return null;
   const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const d = new Date(year, month - 1, day);
+  const [hour, minute, second] = [Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0)];
+  if (year === 0 || hour > 23 || minute > 59 || second > 59) return null;
+  const d = new Date(year, month - 1, day, hour, minute, second);
   if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
   return d.getTime();
 }
